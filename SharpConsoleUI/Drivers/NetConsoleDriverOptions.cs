@@ -38,6 +38,29 @@ namespace SharpConsoleUI.Drivers
 		public Core.CursorBlink CursorBlink { get; set; } = Core.CursorBlink.Blinking;
 
 		/// <summary>
+		/// Asks the terminal to report when its window gains or loses focus (DEC private mode 1004),
+		/// and raises <see cref="IConsoleDriver.FocusChanged"/> when it does. Off by default.
+		/// </summary>
+		/// <remarks>
+		/// Off by default because a focus report arrives as <c>ESC [ I</c> / <c>ESC [ O</c>, and with
+		/// reporting off the parser has always read a bare <c>ESC [ I</c> as Tab. Turning it on changes
+		/// that one sequence into a focus-in, so existing apps see no difference unless they ask.
+		/// <para>Honoured by the Unix raw-mode reader only. The Windows console path does not decode
+		/// the reports, so the mode is not requested there.</para>
+		/// </remarks>
+		public bool ReportFocus { get; set; }
+
+		/// <summary>
+		/// Wraps each frame in a synchronized update (DEC private mode 2026), so the terminal shows the
+		/// frame whole rather than as it arrives. Off by default.
+		/// </summary>
+		/// <remarks>
+		/// A terminal that does not know mode 2026 ignores the two sequences, so turning it on is safe;
+		/// it is off by default only because it changes the bytes every frame writes.
+		/// </remarks>
+		public bool SynchronizedOutput { get; set; }
+
+		/// <summary>
 		/// Creates a default options instance with RenderMode.Buffer.
 		/// </summary>
 		public static NetConsoleDriverOptions Default => new()

@@ -38,6 +38,34 @@ falls back to `ConsolePal` and logs that it did.
 It also implements `IGraphicsProtocol`, which is how inline images reach terminals that
 support the Kitty graphics protocol.
 
+### Terminal extras
+
+Two of the driver's options ask the terminal for more, and both are off unless set:
+
+```csharp
+var driver = new NetConsoleDriver(new NetConsoleDriverOptions
+{
+    ReportFocus = true,         // DEC 1004: the terminal says when its window gains or loses focus
+    SynchronizedOutput = true,  // DEC 2026: each frame is shown whole, never half-drawn
+});
+var windowSystem = new ConsoleWindowSystem(driver);
+
+windowSystem.TerminalFocusChanged += (_, e) => statusBar.Text = e.Focused ? "" : "away";
+```
+
+`TerminalFocusChanged` is raised on the UI thread. A terminal without mode 1004 never raises it,
+so treat silence as "unknown". With `ReportFocus` off, a bare `ESC [ I` is read as Tab, as it
+always was. Focus is decoded by the Unix reader only.
+
+The driver also writes a few things on request, each under the same lock as the frames:
+
+- `SetTitle(title)` sets the window title (OSC 2). The terminal's own title is saved the first
+  time and given back when the driver stops; control characters in the title are dropped.
+- `SetPointerShape(name)` sets the mouse pointer over the terminal (OSC 22: kitty, foot,
+  Ghostty) to a CSS cursor name such as `pointer` or `ew-resize`; `null` resets it.
+- `WriteRaw(sequence)` writes anything else verbatim, between frames. Nothing is checked, so
+  prefer a typed call where there is one.
+
 ### Rendering
 
 The driver allocates a `ConsoleBuffer` at startup. Writes accumulate into it, and `Flush()`
@@ -201,6 +229,8 @@ Things that are easy to get wrong:
   decorations all travel with the cell; dropping them corrupts wide characters and CJK text.
 - **`InvalidateFrontBuffer()` has a default no-op implementation**, so a driver with no front
   buffer need not implement it.
+- **`FocusChanged`, `WriteRaw`, `SetTitle` and `SetPointerShape` have defaults that do
+  nothing**, so a driver with no terminal behind it need not implement them.
 - **`CaptureComposed()` defaults to returning `null`**, likewise. Implement it if your driver
   keeps a composed buffer — it is what lets a caller read the whole desktop
   ([Screen export](EXPORT.md)) without turning on diagnostics. Copy under whatever lock guards

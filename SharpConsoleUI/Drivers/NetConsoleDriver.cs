@@ -307,6 +307,9 @@ namespace SharpConsoleUI.Drivers
 		public event EventHandler<string>? Paste;
 
 		/// <inheritdoc/>
+		public event EventHandler<Core.TerminalFocusEventArgs>? FocusChanged;
+
+		/// <inheritdoc/>
 		public event IConsoleDriver.MouseEventHandler? MouseEvent;
 
 		/// <inheritdoc/>
@@ -446,6 +449,7 @@ namespace SharpConsoleUI.Drivers
 			if (RenderMode.Buffer == RenderMode)
 			{
 				_consoleBuffer = new ConsoleBuffer(screenSize.Width, screenSize.Height, _consoleWindowSystem?.Options, _consoleLock);
+				_consoleBuffer.SynchronizedOutput = Options.SynchronizedOutput;
 
 				// Connect diagnostics if enabled
 				if (_consoleWindowSystem?.RenderingDiagnostics != null)
@@ -506,6 +510,11 @@ namespace SharpConsoleUI.Drivers
 			// (recognized via ESC[200~ .. ESC[201~) instead of key-by-key.
 			WriteOutput("\x1b[?2004h");
 
+			// Focus reporting, only when asked for and only where the reader decodes it.
+			bool reportFocus = Options.ReportFocus && _useDirectAnsi;
+			if (reportFocus)
+				WriteOutput("\x1b[?1004h");
+
 			// Probe terminal VS16 widening support before input loops start.
 			// Uses DSR cursor position query to measure actual emoji width.
 			ProbeTerminalCapabilities();
@@ -529,7 +538,7 @@ namespace SharpConsoleUI.Drivers
 				}
 				if (ttyStream != null)
 				{
-					var parser = new AnsiInputParser();
+					var parser = new AnsiInputParser { ReportsFocus = reportFocus };
 					var reader = new UnixStdinReader(ttyStream, parser);
 					var cts = _rawInputCts;
 
@@ -552,7 +561,8 @@ namespace SharpConsoleUI.Drivers
 						continuousButtonPressedHandler: (flag, pos) =>
 						{
 							RaiseMouse(new List<MouseFlags> { flag }, pos);
-						});
+						},
+						onFocus: focused => FocusChanged?.Invoke(this, new Core.TerminalFocusEventArgs(focused)));
 					});
 				}
 			}
@@ -587,6 +597,9 @@ namespace SharpConsoleUI.Drivers
 
 			bool wasDirectAnsi = _useDirectAnsi;
 
+			// Give the shell back its title and pointer while output still goes to the terminal.
+			RestoreTitleAndPointer();
+
 			// Write cleanup sequences BEFORE restoring terminal (while raw write still works)
 			if (_useDirectAnsi)
 			{
@@ -604,6 +617,7 @@ namespace SharpConsoleUI.Drivers
 				TerminalRawMode.WriteStdout("\x1b[0m");    // Reset ANSI attributes
 				TerminalRawMode.WriteStdout("\x1b[?25h");  // Make cursor visible
 				TerminalRawMode.WriteStdout("\x1b[?2004l"); // Disable bracketed paste
+				TerminalRawMode.WriteStdout("\x1b[?1004l"); // Disable focus reporting
 															// Leaving win32-input-mode on would hand the user's shell a key encoding it does
 															// not speak; harmless on a terminal that never honoured the request.
 				TerminalRawMode.WriteStdout("\x1b[?9001l"); // Disable win32-input-mode
@@ -739,6 +753,65 @@ namespace SharpConsoleUI.Drivers
 		public void ResetCursorShape()
 		{
 			WriteOutput("\x1b[0 q");
+		}
+
+		/// <inheritdoc/>
+		public void WriteRaw(string sequence)
+		{
+			if (string.IsNullOrEmpty(sequence)) return;
+			lock (_consoleLock)
+			{
+				WriteOutput(sequence);
+			}
+		}
+
+		private bool _titlePushed;
+		private bool _pointerSet;
+
+		/// <inheritdoc/>
+		public void SetTitle(string? title)
+		{
+			lock (_consoleLock)
+			{
+				if (title == null)
+				{
+					if (_titlePushed)
+					{
+						WriteOutput(TerminalSequences.PopTitle);
+						_titlePushed = false;
+					}
+					return;
+				}
+
+				if (!_titlePushed)
+				{
+					WriteOutput(TerminalSequences.PushTitle);
+					_titlePushed = true;
+				}
+				WriteOutput(TerminalSequences.Title(title));
+			}
+		}
+
+		/// <inheritdoc/>
+		public void SetPointerShape(string? shape)
+		{
+			string? sequence = TerminalSequences.PointerShape(shape);
+			if (sequence == null) return;
+			lock (_consoleLock)
+			{
+				WriteOutput(sequence);
+				_pointerSet = shape != null;
+			}
+		}
+
+		private void RestoreTitleAndPointer()
+		{
+			try
+			{
+				if (_pointerSet) SetPointerShape(null);
+				if (_titlePushed) SetTitle(null);
+			}
+			catch { }
 		}
 
 		/// <inheritdoc/>
@@ -1049,6 +1122,7 @@ namespace SharpConsoleUI.Drivers
 						TerminalRawMode.WriteStdout(mouseDisable);
 						TerminalRawMode.WriteStdout("\x1b[?7h\x1b[0m\x1b[?25h");
 						TerminalRawMode.WriteStdout("\x1b[?2004l"); // Disable bracketed paste
+						TerminalRawMode.WriteStdout("\x1b[?1004l"); // Disable focus reporting
 						TerminalRawMode.WriteStdout("\x1b[?9001l"); // Disable win32-input-mode
 						TerminalRawMode.WriteStdout("\x1b[?1049l"); // Leave alternate screen
 					}
@@ -1807,6 +1881,7 @@ namespace SharpConsoleUI.Drivers
 						_consoleBuffer!.Lock = true;
 						long carried = _consoleBuffer.FrameNumber;
 						_consoleBuffer = new ConsoleBuffer(currentSize.Width, currentSize.Height, _consoleWindowSystem?.Options, _consoleLock);
+						_consoleBuffer.SynchronizedOutput = Options.SynchronizedOutput;
 
 						// Keep the frame count monotonic across the rebuild, or a client
 						// tracking it would be told the screen went backwards and wait
