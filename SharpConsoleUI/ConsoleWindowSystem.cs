@@ -1126,6 +1126,17 @@ namespace SharpConsoleUI
 		}
 
 		/// <summary>
+		/// Where the built-in controls copy to, cut to and paste from: every control this system hosts, and the
+		/// window's own Ctrl+C and Ctrl+V. <see cref="Helpers.SystemClipboard.Instance"/> by default.
+		/// </summary>
+		/// <remarks>
+		/// Replace it to capture copies in a test without touching the real clipboard, or to route the
+		/// controls through an application's own clipboard. A control that is not in a window uses the
+		/// system clipboard.
+		/// </remarks>
+		public Helpers.IClipboard Clipboard { get; set; } = Helpers.SystemClipboard.Instance;
+
+		/// <summary>
 		/// Raised on the watchdog timer thread when the main loop blocks past the unresponsive
 		/// threshold. Handlers MUST be thread-safe and MUST NOT touch the UI. Set
 		/// <see cref="Core.UnresponsiveEventArgs.ShowBanner"/> = false to own the display.

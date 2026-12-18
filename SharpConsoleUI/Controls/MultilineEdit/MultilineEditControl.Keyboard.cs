@@ -686,13 +686,13 @@ namespace SharpConsoleUI.Controls
 								// Ctrl+C is safe because TreatControlCAsInput = true in NetConsoleDriver
 								case ConsoleKey.C:
 									if (_hasSelection)
-										ClipboardHelper.SetText(GetSelectedText());
+										((IWindowControl)this).GetClipboard().SetText(GetSelectedText());
 									return true;
 
 								case ConsoleKey.X:
-									if (!_readOnly && _hasSelection)
+									// Deleted only if the clipboard took it, so a refusing clipboard loses nothing.
+									if (!_readOnly && _hasSelection && ((IWindowControl)this).GetClipboard().SetText(GetSelectedText()))
 									{
-										ClipboardHelper.SetText(GetSelectedText());
 										DeleteSelectedText();
 										CommitUndoAction();
 										InvalidateWrappedLinesCache();

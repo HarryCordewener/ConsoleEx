@@ -6,6 +6,8 @@
 // License: MIT
 // -----------------------------------------------------------------------
 
+using SharpConsoleUI.Extensions;
+
 namespace SharpConsoleUI.Controls;
 
 public partial class TableControl
@@ -277,13 +279,12 @@ public partial class TableControl
 
 				case ConsoleKey.C: // copy all edit buffer
 					if (!string.IsNullOrEmpty(_editBuffer))
-						Helpers.ClipboardHelper.SetText(_editBuffer);
+						((IWindowControl)this).GetClipboard().SetText(_editBuffer);
 					return true;
 
 				case ConsoleKey.X: // cut (copy + clear)
-					if (!string.IsNullOrEmpty(_editBuffer))
+					if (!string.IsNullOrEmpty(_editBuffer) && ((IWindowControl)this).GetClipboard().SetText(_editBuffer))
 					{
-						Helpers.ClipboardHelper.SetText(_editBuffer);
 						_editBuffer = string.Empty;
 						_editCursorPosition = 0;
 						Invalidate(Invalidation.Relayout);

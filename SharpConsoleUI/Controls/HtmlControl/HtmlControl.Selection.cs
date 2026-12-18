@@ -291,7 +291,7 @@ namespace SharpConsoleUI.Controls
 			if (!_copyEnabled || !HasSelection) return false;
 			if (key.Key != _copyKey || key.Modifiers != _copyModifiers) return false;
 
-			ClipboardHelper.SetText(GetSelectedText());
+			((IWindowControl)this).GetClipboard().SetText(GetSelectedText());
 			return true;
 		}
 	}

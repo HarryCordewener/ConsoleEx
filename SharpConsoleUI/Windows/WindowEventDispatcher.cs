@@ -753,7 +753,7 @@ namespace SharpConsoleUI.Windows
 					else if (key.Key == ConsoleKey.C && key.Modifiers.HasFlag(ConsoleModifiers.Control))
 					{
 						using var _copyScope = new Core.UiCallbackScope(_window._windowSystem, "Copy: SetText(selection)");
-						Helpers.ClipboardHelper.SetText(_window.SelectionManager.GetSelectedText() ?? string.Empty);
+						ClipboardOf(_window).SetText(_window.SelectionManager.GetSelectedText() ?? string.Empty);
 						return true;
 					}
 				}
@@ -768,7 +768,7 @@ namespace SharpConsoleUI.Windows
 						// Read with a timeout so a slow OS clipboard tool (Unix xclip/wl-paste/pbpaste) can never
 						// stall the UI thread on Ctrl+V (issue #42: the Windows powershell read did exactly that).
 						using var _pasteScope = new Core.UiCallbackScope(_window._windowSystem, "Paste: GetTextWithTimeout+Paste");
-						pasteTarget.Paste(Helpers.ClipboardHelper.GetTextWithTimeout() ?? string.Empty);
+						pasteTarget.Paste(ClipboardOf(_window).GetText() ?? string.Empty);
 						return true;
 					}
 				}
@@ -1084,5 +1084,8 @@ namespace SharpConsoleUI.Windows
 			// Invalidate the window to update the display
 			_window.Invalidate(Invalidation.Relayout);
 		}
+
+		private static Helpers.IClipboard ClipboardOf(Window window)
+			=> window.GetConsoleWindowSystem?.Clipboard ?? Helpers.SystemClipboard.Instance;
 	}
 }

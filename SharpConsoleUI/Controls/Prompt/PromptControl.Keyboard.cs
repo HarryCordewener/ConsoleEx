@@ -43,14 +43,13 @@ namespace SharpConsoleUI.Controls
 									   // The VALUE projection: a chip pasted into another application has to carry
 									   // what it stands for, since its label means nothing outside this control.
 						if (HasSelection)
-							ClipboardHelper.SetText(SelectedValueText!);
+							((IWindowControl)this).GetClipboard().SetText(SelectedValueText!);
 						return true;
 
 					case ConsoleKey.X: // Ctrl+X: cut
 						if (ReadOnly) return true;
-						if (HasSelection)
+						if (HasSelection && ((IWindowControl)this).GetClipboard().SetText(SelectedValueText!))
 						{
-							ClipboardHelper.SetText(SelectedValueText!);
 							DeleteSelection();
 							RaiseInputChanged();
 						}

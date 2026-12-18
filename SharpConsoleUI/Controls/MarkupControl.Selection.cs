@@ -138,8 +138,7 @@ namespace SharpConsoleUI.Controls
 			if (!_hasSelection) return false;
 			var text = GetSelectedText();
 			if (string.IsNullOrEmpty(text)) return false;
-			Helpers.ClipboardHelper.SetText(text);
-			return true;
+			return ((IWindowControl)this).GetClipboard().SetText(text);
 		}
 
 		/// <summary>Builds the whole-control copy text per <see cref="CopyMode"/>: rendered visible text
@@ -172,8 +171,7 @@ namespace SharpConsoleUI.Controls
 		{
 			string plain = CopyToClipboardText();
 			if (string.IsNullOrEmpty(plain)) return false;
-			Helpers.ClipboardHelper.SetText(plain);
-			return true;
+			return ((IWindowControl)this).GetClipboard().SetText(plain);
 		}
 
 		#endregion

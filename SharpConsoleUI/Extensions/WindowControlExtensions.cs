@@ -17,6 +17,10 @@ namespace SharpConsoleUI.Extensions;
 /// </summary>
 public static class WindowControlExtensions
 {
+	/// <summary>The clipboard the control's system uses, or the system clipboard when it has none.</summary>
+	internal static Helpers.IClipboard GetClipboard(this IWindowControl control)
+		=> control.GetParentWindow()?.GetConsoleWindowSystem?.Clipboard ?? Helpers.SystemClipboard.Instance;
+
 	/// <summary>
 	/// Gets the parent Window by walking up the container hierarchy.
 	/// Returns null if the control is not attached to a window.
